@@ -29,7 +29,7 @@ Most broken link checkers scan continuously, store enormous amounts of data and 
 
 = Dashboard =
 
-The **Broken Links** screen lists every link with its source post, status badge, HTTP code and last check time. Filter by Broken, Redirect, Pending or OK, search across URLs and post titles, recheck a single link on demand, or jump straight to editing the post that contains it.
+The **Broken Links** screen lists every link with its source post, status badge, HTTP code and last check time. Filter by Broken, Redirect, Pending, OK or Skipped, search across URLs and post titles, recheck a single link on demand, or jump straight to editing the post that contains it.
 
 = Privacy =
 
@@ -93,11 +93,6 @@ Yes. That plugin uses a table with the same name but a different structure, so i
 = What is removed when I delete the plugin? =
 
 The link table, the plugin options and any queued background jobs. Deactivating alone keeps your data, so you can deactivate and reactivate without losing scan results.
-
-== Screenshots ==
-
-1. The Broken Links dashboard with status filters, the summary box and the scan progress bar.
-2. Row actions for rechecking a link or editing the post that contains it.
 
 == Changelog ==
 
