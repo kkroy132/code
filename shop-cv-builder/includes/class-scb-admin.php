@@ -71,6 +71,7 @@ class SCB_Admin {
 			'templates' => $templates,
 			'currency'  => (string) get_option( 'scb_currency', '৳' ),
 			'hasKey'    => '' !== SCB_AI_Import::api_key(),
+			'maxImages' => SCB_AI_Import::MAX_IMAGES,
 			'photoUrl'  => '',
 			'listUrl'   => admin_url( 'admin.php?page=scb' ),
 			'editUrl'   => admin_url( 'admin.php?page=scb-edit' ),
@@ -116,6 +117,18 @@ class SCB_Admin {
 					return max( 0, round( (float) $v, 2 ) );
 				},
 				'default'           => 0,
+			)
+		);
+		register_setting( 'scb_settings', 'scb_openrouter_fallback_model', array( 'type' => 'string', 'sanitize_callback' => 'sanitize_text_field', 'default' => '' ) );
+		register_setting(
+			'scb_settings',
+			'scb_local_text',
+			array(
+				'type'              => 'integer',
+				'sanitize_callback' => function ( $v ) {
+					return empty( $v ) ? 0 : 1;
+				},
+				'default'           => 1,
 			)
 		);
 		register_setting( 'scb_settings', 'scb_retention_days', array( 'type' => 'integer', 'sanitize_callback' => 'absint', 'default' => 0 ) );
@@ -235,24 +248,56 @@ class SCB_Admin {
 		);
 	}
 
+	/** Uploaded files of one field, as array( array( path, name ), … ). Accepts one file or many. */
+	private static function uploads( $field ) {
+		$out = array();
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		if ( empty( $_FILES[ $field ] ) || ! isset( $_FILES[ $field ]['tmp_name'], $_FILES[ $field ]['error'] ) ) {
+			return $out;
+		}
+		$f    = $_FILES[ $field ]; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$tmps = (array) $f['tmp_name'];
+		$errs = (array) $f['error'];
+		$name = isset( $f['name'] ) ? (array) $f['name'] : array();
+		foreach ( $tmps as $i => $tmp ) {
+			if ( UPLOAD_ERR_OK !== (int) $errs[ $i ] || ! is_uploaded_file( $tmp ) ) {
+				return array( 'error' => 'A file did not upload. It may be larger than the server allows.' );
+			}
+			$out[] = array(
+				'path' => $tmp,
+				'name' => isset( $name[ $i ] ) ? sanitize_file_name( (string) $name[ $i ] ) : '',
+			);
+		}
+		return $out;
+	}
+
 	public static function ajax_import() {
 		self::guard();
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing
-		if ( empty( $_FILES['cv_file'] ) || ! isset( $_FILES['cv_file']['tmp_name'], $_FILES['cv_file']['error'] ) || UPLOAD_ERR_OK !== (int) $_FILES['cv_file']['error'] ) {
-			wp_send_json_error( array( 'message' => 'The file did not upload. It may be larger than the server allows.' ) );
+		$files = self::uploads( 'cv_files' );
+		if ( isset( $files['error'] ) ) {
+			wp_send_json_error( array( 'message' => $files['error'] ) );
 		}
-		$tmp = (string) $_FILES['cv_file']['tmp_name']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		if ( ! is_uploaded_file( $tmp ) ) {
-			wp_send_json_error( array( 'message' => 'Invalid upload.' ) );
+		if ( ! $files ) {
+			wp_send_json_error( array( 'message' => 'No file was received.' ) );
 		}
 		// phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged
-		@set_time_limit( 180 );
-		$data = SCB_AI_Import::extract( $tmp );
-		if ( is_wp_error( $data ) ) {
-			wp_send_json_error( array( 'message' => $data->get_error_message() ) );
+		@set_time_limit( 300 );
+		$r = SCB_AI_Import::import( $files );
+		if ( is_wp_error( $r ) ) {
+			wp_send_json_error( array( 'message' => $r->get_error_message() ) );
 		}
+		$data = $r['data'];
 		unset( $data['design'] ); // The editor keeps its own design choices.
-		wp_send_json_success( array( 'data' => $data ) );
+		wp_send_json_success(
+			array(
+				'data'        => $data,
+				'uncertain'   => $r['uncertain'],
+				'photo'       => $r['photo'],
+				'thumb'       => '' !== $r['photo'] ? SCB_Photo::data_uri( $r['photo'], 'square', 200 ) : '',
+				'source_text' => $r['source_text'],
+				'meta'        => $r['meta'],
+			)
+		);
 	}
 
 	/* ---------- admin-post handlers ---------- */

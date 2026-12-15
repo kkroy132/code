@@ -33,6 +33,23 @@ $has_key   = '' !== SCB_AI_Import::api_key();
 			</tr>
 		</table>
 
+		<table class="form-table" role="presentation">
+			<tr>
+				<th scope="row"><label for="scb_openrouter_fallback_model">Backup model (optional)</label></th>
+				<td>
+					<input type="text" id="scb_openrouter_fallback_model" name="scb_openrouter_fallback_model" value="<?php echo esc_attr( get_option( 'scb_openrouter_fallback_model', '' ) ); ?>" class="regular-text" placeholder="e.g. anthropic/claude-sonnet-4.5">
+					<p class="description">Used only when the first answer looks broken (no name found, invalid email, or nothing found). Most CVs never need it, so it adds cost only for the hard ones. Leave empty to turn off.</p>
+				</td>
+			</tr>
+			<tr>
+				<th scope="row">Text PDFs and Word files</th>
+				<td>
+					<label><input type="checkbox" name="scb_local_text" value="1" <?php checked( (int) get_option( 'scb_local_text', 1 ), 1 ); ?>> Read them on this server and send only the text (cheaper and usually more exact)</label>
+					<p class="description">Scans and photos are always read by the AI model. If the text result looks broken, the file is sent to the model as a whole instead. Identical files are answered from a 3-day cache at no cost.</p>
+				</td>
+			</tr>
+		</table>
+
 		<h2>Shop</h2>
 		<table class="form-table" role="presentation">
 			<tr>
@@ -57,4 +74,37 @@ $has_key   = '' !== SCB_AI_Import::api_key();
 		</table>
 		<?php submit_button(); ?>
 	</form>
+
+	<?php
+	$ai_now = SCB_AI_Log::month();
+	$ai_log = SCB_AI_Log::recent( 15 );
+	?>
+	<div class="scb-settings scb-usage">
+		<h2>AI usage</h2>
+		<p>
+			This month: <strong><?php echo (int) $ai_now['calls']; ?></strong> AI call(s),
+			<strong><?php echo esc_html( number_format_i18n( $ai_now['tokens'] ) ); ?></strong> tokens<?php echo $ai_now['cost_known'] ? ', cost <strong>$' . esc_html( number_format_i18n( $ai_now['cost'], 4 ) ) . '</strong>' : ' (cost not reported by some models)'; ?>,
+			<strong><?php echo (int) $ai_now['cached']; ?></strong> answered from cache for free.
+			<span class="description">OpenRouter bills in US dollars. Only numbers are recorded here, never CV content.</span>
+		</p>
+		<?php if ( $ai_log ) : ?>
+			<table class="widefat striped">
+				<thead><tr><th>When</th><th>Model</th><th>Method</th><th>Tokens</th><th>Cost</th><th>Result</th></tr></thead>
+				<tbody>
+				<?php foreach ( $ai_log as $e ) : ?>
+					<tr>
+						<td><?php echo esc_html( wp_date( 'j M, g:i a', (int) $e['time'] ) ); ?></td>
+						<td><code><?php echo esc_html( $e['model'] ); ?></code></td>
+						<td><?php echo esc_html( $e['mode'] ); ?></td>
+						<td><?php echo $e['cached'] ? '—' : esc_html( number_format_i18n( (int) $e['prompt_tokens'] + (int) $e['completion_tokens'] ) ); ?></td>
+						<td><?php echo $e['cached'] ? '$0 (cache)' : ( null === $e['cost'] ? '—' : '$' . esc_html( number_format_i18n( (float) $e['cost'], 4 ) ) ); ?></td>
+						<td><?php echo $e['ok'] ? 'OK' : esc_html( 'Failed' . ( $e['note'] ? ' – ' . $e['note'] : '' ) ); ?></td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		<?php else : ?>
+			<p class="description">No AI calls yet.</p>
+		<?php endif; ?>
+	</div>
 </div>

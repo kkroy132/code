@@ -8,7 +8,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-foreach ( array( 'scb_openrouter_key', 'scb_openrouter_model', 'scb_currency', 'scb_default_price', 'scb_retention_days' ) as $option ) {
+foreach ( array( 'scb_openrouter_key', 'scb_openrouter_model', 'scb_currency', 'scb_default_price', 'scb_retention_days', 'scb_openrouter_fallback_model', 'scb_local_text', 'scb_ai_log', 'scb_ai_months' ) as $option ) {
 	delete_option( $option );
 }
 
@@ -24,6 +24,10 @@ $ids = get_posts(
 foreach ( $ids as $id ) {
 	wp_delete_post( $id, true );
 }
+
+global $wpdb;
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery
+$wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE '\_transient\_scb\_ai\_%' OR option_name LIKE '\_transient\_timeout\_scb\_ai\_%'" );
 
 wp_clear_scheduled_hook( 'scb_daily_cleanup' );
 

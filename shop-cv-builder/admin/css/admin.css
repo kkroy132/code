@@ -217,3 +217,22 @@
 .scb-search .button { padding: 0 16px; }
 .scb-wrap .scb-table thead th, .scb-wrap .scb-table thead th a { color: #fff; }
 .scb-wrap .scb-table thead th { padding: 11px 10px; }
+
+/* Warnings, tabs and the original-CV viewer */
+.scb-wrap .scb-field.has-flag input,
+.scb-wrap .scb-field.has-flag textarea { background: #fff8d6; border-color: #e0a800; box-shadow: 0 0 0 1px #e0a800; }
+.scb-wrap .scb-field.has-flag > span { color: #8a5a00; }
+.scb-flagnote { display: none; color: #8a5a00; }
+.scb-field.has-flag .scb-flagnote { display: block; }
+.scb-flagbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 8px 12px; background: #fff8d6; border: 1px solid #e0a800; border-radius: 8px; color: #6b4600; }
+.scb-flagbar[hidden] { display: none; }
+.scb-tag.has-flag { background: #fff3b0; border-color: #e0a800; cursor: pointer; }
+.scb-tabs { display: inline-flex; gap: 4px; }
+.scb-tab { border: 0; background: transparent; padding: 4px 10px; border-radius: 6px; cursor: pointer; font-weight: 600; color: inherit; opacity: .7; }
+.scb-tab[hidden] { display: none; }
+.scb-tab.is-active { background: rgba(255,255,255,.25); opacity: 1; }
+.scb-original { max-height: calc(100vh - 140px); overflow: auto; background: #e9ecf1; padding: 10px; min-height: 300px; }
+.scb-original[hidden], .scb-preview-scroll[hidden] { display: none; }
+.scb-original img { display: block; max-width: 100%; margin: 0 auto 10px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.scb-original iframe { width: 100%; height: 100%; min-height: 70vh; border: 0; background: #fff; }
+.scb-original pre { white-space: pre-wrap; background: #fff; padding: 12px; font-size: 12px; }

@@ -10,6 +10,7 @@ $msg      = isset( $_GET['scb_msg'] ) ? sanitize_key( wp_unslash( $_GET['scb_msg
 $cur      = (string) get_option( 'scb_currency', '৳' );
 $totals   = SCB_Storage::totals();
 $result   = SCB_Storage::query( $search, $paged );
+$ai       = SCB_AI_Log::month();
 $money    = function ( $n ) use ( $cur ) {
 	return esc_html( $cur . ' ' . number_format_i18n( $n, floor( $n ) == $n ? 0 : 2 ) ); // phpcs:ignore Universal.Operators.StrictComparisons
 };
@@ -28,6 +29,7 @@ $money    = function ( $n ) use ( $cur ) {
 		<div class="scb-card"><span>This month</span><strong><?php echo $money( $totals['month'] ); // phpcs:ignore ?></strong><em>paid</em></div>
 		<div class="scb-card scb-card-warn"><span>Unpaid</span><strong><?php echo $money( $totals['unpaid'] ); // phpcs:ignore ?></strong><em><?php echo (int) $totals['unpaid_count']; ?> CV(s)</em></div>
 		<div class="scb-card"><span>Total CVs</span><strong><?php echo (int) $totals['count']; ?></strong><em>saved</em></div>
+		<div class="scb-card"><span>AI this month</span><strong><?php echo $ai['cost_known'] ? '$' . esc_html( number_format_i18n( $ai['cost'], 3 ) ) : esc_html( number_format_i18n( $ai['tokens'] ) ); ?></strong><em><?php echo (int) $ai['calls']; ?> call(s)<?php echo $ai['cost_known'] ? '' : ' · tokens'; ?></em></div>
 	</div>
 
 	<form method="get" class="scb-search">

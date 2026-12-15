@@ -20,6 +20,8 @@ define( 'SCB_URL', plugin_dir_url( __FILE__ ) );
 require_once SCB_DIR . 'includes/class-scb-plugin.php';
 require_once SCB_DIR . 'includes/class-scb-data.php';
 require_once SCB_DIR . 'includes/class-scb-photo.php';
+require_once SCB_DIR . 'includes/class-scb-image.php';
+require_once SCB_DIR . 'includes/class-scb-ai-log.php';
 require_once SCB_DIR . 'includes/class-scb-storage.php';
 require_once SCB_DIR . 'includes/class-scb-renderer.php';
 require_once SCB_DIR . 'includes/class-scb-export.php';

@@ -14,6 +14,10 @@
 	var photoThumb = C.photoUrl || '';
 	var importMsg = { text: '', kind: '' };
 	var importEl = null;
+	var entries = [];      // form fields that can show a warning
+	var aiFlags = {};      // field paths the AI was unsure about
+	var flagBar = null;
+	var LISTS = [ 'experience', 'education', 'languages', 'certifications' ];
 
 	var $ = function ( sel, root ) { return ( root || document ).querySelector( sel ); };
 
@@ -47,6 +51,7 @@
 		dirty = true;
 		status( 'Unsaved changes', 'dirty' );
 		updateTitle();
+		refreshFlags();
 		schedulePreview();
 	}
 	function updateTitle() {
@@ -66,13 +71,74 @@
 			control = el( 'input', { type: opts.type || 'text', placeholder: opts.placeholder || '', list: opts.list || null } );
 		}
 		control.value = obj[ key ] || '';
+		var note = el( 'small', { class: 'scb-flagnote' } );
+		var wrap = el( 'label', { class: 'scb-field' + ( opts.wide ? ' is-wide' : '' ) },
+			el( 'span', { text: label } ), control, opts.hint ? el( 'small', { text: opts.hint } ) : null, note );
+		entries.push( { obj: obj, key: key, label: wrap, note: note, control: control } );
 		control.addEventListener( 'input', function () {
 			obj[ key ] = control.value;
+			delete aiFlags[ pathOf( obj, key ) ]; // The person has looked at it.
 			if ( opts.onInput ) { opts.onInput(); }
 			changed();
 		} );
-		return el( 'label', { class: 'scb-field' + ( opts.wide ? ' is-wide' : '' ) },
-			el( 'span', { text: label } ), control, opts.hint ? el( 'small', { text: opts.hint } ) : null );
+		return wrap;
+	}
+
+	/* ---------- warnings: things that look wrong ---------- */
+	function pathOf( obj, key ) {
+		if ( obj === state.personal ) { return 'personal.' + key; }
+		if ( obj === state ) { return key; }
+		for ( var i = 0; i < LISTS.length; i++ ) {
+			var idx = state[ LISTS[ i ] ].indexOf( obj );
+			if ( idx > -1 ) { return LISTS[ i ] + '.' + idx + '.' + key; }
+		}
+		return '';
+	}
+	function yearOf( text, last ) {
+		var m = String( text || '' ).match( /\b(?:19|20)\d{2}\b/g );
+		return m ? parseInt( last ? m[ m.length - 1 ] : m[ 0 ], 10 ) : null;
+	}
+	function problem( path ) {
+		var p = state.personal, m;
+		if ( path === 'personal.full_name' && ! p.full_name.trim() ) { return 'The name is empty.'; }
+		if ( path === 'personal.email' && p.email && ! /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test( p.email.trim() ) ) { return 'This email address does not look right.'; }
+		if ( path === 'personal.phone' && p.phone ) {
+			var digits = p.phone.replace( /\D/g, '' ).length;
+			if ( digits < 7 || digits > 15 ) { return 'This phone number does not look right.'; }
+		}
+		m = path.match( /^(experience|education)\.(\d+)\.(start|end)$/ );
+		if ( m && state[ m[ 1 ] ][ +m[ 2 ] ] ) {
+			var it = state[ m[ 1 ] ][ +m[ 2 ] ];
+			var y = yearOf( it[ m[ 3 ] ], m[ 3 ] === 'end' );
+			if ( y !== null && ( y < 1950 || y > new Date().getFullYear() + 1 ) ) { return 'This year looks wrong.'; }
+			if ( m[ 3 ] === 'end' ) {
+				var st = yearOf( it.start, false );
+				if ( y !== null && st !== null && y < st ) { return 'This ends before it starts.'; }
+			}
+		}
+		return '';
+	}
+	function dropAiFlags( prefix ) {
+		Object.keys( aiFlags ).forEach( function ( k ) { if ( k.indexOf( prefix + '.' ) === 0 ) { delete aiFlags[ k ]; } } );
+	}
+	function refreshFlags() {
+		var live = [], first = null, n = 0;
+		entries.forEach( function ( e ) {
+			if ( ! document.body.contains( e.label ) ) { return; }
+			live.push( e );
+			var path = pathOf( e.obj, e.key );
+			var msg = problem( path ) || ( aiFlags[ path ] ? 'The AI was not sure about this – please check it against the original.' : '' );
+			e.label.classList.toggle( 'has-flag', !! msg );
+			e.note.textContent = msg;
+			if ( msg ) { n++; if ( ! first ) { first = e; } }
+		} );
+		entries = live;
+		Object.keys( aiFlags ).forEach( function ( k ) { if ( k.indexOf( 'skills.' ) === 0 ) { n++; } } );
+		if ( flagBar ) {
+			flagBar.hidden = n === 0;
+			flagBar.firstChild.textContent = n + ( n === 1 ? ' field needs' : ' fields need' ) + ' checking (yellow)';
+			flagBar.firstE = first;
+		}
 	}
 
 	function select( label, obj, key, options ) {
@@ -112,7 +178,7 @@
 						el( 'span', { class: 'scb-card-tools' },
 							el( 'button', { type: 'button', title: 'Move up', text: '↑', disabled: i === 0 ? true : null, onclick: function () { move( i, -1 ); } } ),
 							el( 'button', { type: 'button', title: 'Move down', text: '↓', disabled: i === state[ listKey ].length - 1 ? true : null, onclick: function () { move( i, 1 ); } } ),
-							el( 'button', { type: 'button', title: 'Remove', text: '✕', class: 'is-del', onclick: function () { state[ listKey ].splice( i, 1 ); render(); changed(); } } ) ) ),
+							el( 'button', { type: 'button', title: 'Remove', text: '✕', class: 'is-del', onclick: function () { state[ listKey ].splice( i, 1 ); dropAiFlags( listKey ); render(); changed(); } } ) ) ),
 					build( item, function () { head.textContent = titleFn( item ) || 'New entry'; } ) );
 				box.appendChild( card );
 			} );
@@ -126,6 +192,7 @@
 			var a = state[ listKey ], j = i + dir;
 			if ( j < 0 || j >= a.length ) { return; }
 			var t = a[ i ]; a[ i ] = a[ j ]; a[ j ] = t;
+			dropAiFlags( listKey );
 			render(); changed();
 		}
 		render();
@@ -139,8 +206,8 @@
 		function render() {
 			wrap.textContent = '';
 			state.skills.forEach( function ( s, i ) {
-				wrap.appendChild( el( 'span', { class: 'scb-tag' }, s,
-					el( 'button', { type: 'button', title: 'Remove', text: '×', onclick: function () { state.skills.splice( i, 1 ); render(); changed(); } } ) ) );
+				wrap.appendChild( el( 'span', { class: 'scb-tag' + ( aiFlags[ 'skills.' + i ] ? ' has-flag' : '' ), title: aiFlags[ 'skills.' + i ] ? 'The AI was not sure about this skill. Click to dismiss.' : null, onclick: function () { if ( aiFlags[ 'skills.' + i ] ) { delete aiFlags[ 'skills.' + i ]; render(); refreshFlags(); } } }, s,
+					el( 'button', { type: 'button', title: 'Remove', text: '×', onclick: function ( e ) { e.stopPropagation(); state.skills.splice( i, 1 ); dropAiFlags( 'skills' ); render(); changed(); } } ) ) );
 			} );
 			wrap.appendChild( input );
 		}
@@ -229,11 +296,12 @@
 
 	/* ---------- import ---------- */
 	function importBox() {
-		var file = el( 'input', { type: 'file', accept: 'application/pdf,image/jpeg,image/png,image/webp', hidden: true } );
+		var accept = 'application/pdf,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp';
+		var file = el( 'input', { type: 'file', accept: accept, multiple: true, hidden: true } );
 		var msg = el( 'div', { class: 'scb-import-msg' } );
 		var drop = el( 'div', { class: 'scb-drop', tabindex: '0', role: 'button' },
 			el( 'strong', { text: 'Import an old CV' } ),
-			el( 'span', { text: 'Drop a photo, scan or PDF here, or click to choose. The details are filled in for you to check and edit.' } ) );
+			el( 'span', { text: 'Drop photos (several pages are fine), a scan, a PDF or a Word file here, or click to choose. The details are filled in for you to check and edit.' } ) );
 
 		// The form is rebuilt after an import, so the message lives outside the DOM.
 		function paint() { if ( importEl ) { importEl.textContent = importMsg.text; importEl.className = 'scb-import-msg' + ( importMsg.kind ? ' is-' + importMsg.kind : '' ); } }
@@ -245,33 +313,90 @@
 			var p = state.personal;
 			return !! ( p.full_name || state.summary || state.experience.length || state.education.length || state.skills.length );
 		}
-		function run( f ) {
+		function isImage( f ) { return /^image\//.test( f.type ) || /\.(jpe?g|png|webp)$/i.test( f.name ); }
+
+		function apply( r, files ) {
+			var d = r.data, photo = state.personal.photo;
+			state.personal = Object.assign( {}, state.personal, d.personal, { photo: photo } );
+			[ 'summary', 'references', 'experience', 'education', 'skills', 'languages', 'certifications' ].forEach( function ( k ) { state[ k ] = d[ k ]; } );
+			aiFlags = {};
+			( r.uncertain || [] ).forEach( function ( p ) { aiFlags[ p.replace( /\[(\d+)\]/g, '.$1' ) ] = true; } );
+			var gotPhoto = false;
+			if ( r.photo && ! state.personal.photo ) { state.personal.photo = r.photo; photoThumb = r.thumb; gotPhoto = true; }
+			buildForm();
+			changed();
+
+			var m = r.meta || {};
+			var how = { text: 'the text only', file: 'the PDF', images: files.length > 1 ? 'the photos' : 'the photo' }[ m.mode ] || 'the file';
+			var cost = m.cached ? 'free (from cache)' : ( m.cost === null || m.cost === undefined ? '' : '$' + Number( m.cost ).toFixed( 4 ) );
+			setMsg( 'Done – read ' + how + ' with ' + m.model + ( m.attempts > 1 ? ' (needed ' + m.attempts + ' attempts)' : '' ) + ( cost ? ', cost ' + cost : '' ) +
+				'. Check every detail against the original (right-hand tab).' + ( gotPhoto ? ' A photo was picked from the old CV – remove it if it is wrong.' : '' ), 'ok' );
+			showOriginal( files, r.source_text );
+		}
+
+		function run( list ) {
+			var files = [].slice.call( list );
+			if ( ! files.length ) { return; }
 			if ( ! C.hasKey ) {
 				setMsg( 'Add your OpenRouter API key in CV Builder → Settings to use this.', 'err' );
 				return;
 			}
+			if ( files.length > 1 && ! files.every( isImage ) ) { setMsg( 'Choose either several photos of the pages, or one PDF / Word file.', 'err' ); return; }
+			if ( files.length > C.maxImages ) { setMsg( 'Please choose at most ' + C.maxImages + ' photos at a time.', 'err' ); return; }
 			if ( hasContent() && ! window.confirm( 'Replace the details on this screen with the ones read from the file? (Your design choices and photo are kept.)' ) ) { return; }
 			var fd = new FormData();
-			fd.append( 'action', 'scb_import' ); fd.append( 'nonce', C.nonce ); fd.append( 'cv_file', f );
+			fd.append( 'action', 'scb_import' ); fd.append( 'nonce', C.nonce );
+			files.forEach( function ( f ) { fd.append( 'cv_files[]', f ); } );
 			drop.classList.add( 'is-busy' );
 			setMsg( 'Reading the CV… this can take up to a minute.', 'busy' );
-			post( fd ).then( function ( r ) {
-				var d = r.data, photo = state.personal.photo;
-				state.personal = Object.assign( {}, state.personal, d.personal, { photo: photo } );
-				[ 'summary', 'references', 'experience', 'education', 'skills', 'languages', 'certifications' ].forEach( function ( k ) { state[ k ] = d[ k ]; } );
-				buildForm();
-				changed();
-				setMsg( 'Done. Please check every detail against the original before saving.', 'ok' );
-			} ).catch( function ( e ) { setMsg( e.message, 'err' ); } ).then( function () { drop.classList.remove( 'is-busy' ); } );
+			post( fd ).then( function ( r ) { apply( r, files ); } )
+				.catch( function ( e ) { setMsg( e.message, 'err' ); } )
+				.then( function () { drop.classList.remove( 'is-busy' ); } );
 		}
-		file.addEventListener( 'change', function () { if ( file.files.length ) { run( file.files[ 0 ] ); } file.value = ''; } );
+		file.addEventListener( 'change', function () { run( file.files ); file.value = ''; } );
 		drop.addEventListener( 'click', function () { file.click(); } );
 		drop.addEventListener( 'keydown', function ( e ) { if ( e.key === 'Enter' || e.key === ' ' ) { e.preventDefault(); file.click(); } } );
 		[ 'dragenter', 'dragover' ].forEach( function ( n ) { drop.addEventListener( n, function ( e ) { e.preventDefault(); drop.classList.add( 'is-over' ); } ); } );
 		[ 'dragleave', 'drop' ].forEach( function ( n ) { drop.addEventListener( n, function ( e ) { e.preventDefault(); drop.classList.remove( 'is-over' ); } ); } );
-		drop.addEventListener( 'drop', function ( e ) { if ( e.dataTransfer.files.length ) { run( e.dataTransfer.files[ 0 ] ); } } );
+		drop.addEventListener( 'drop', function ( e ) { run( e.dataTransfer.files ); } );
 		return el( 'div', { class: 'scb-import' }, drop, file, msg );
 	}
+
+	/* ---------- the original CV, shown next to the form (kept in the browser only) ---------- */
+	var origBox = $( '#scb-original' );
+	var tabPrev = $( '#scb-tab-preview' );
+	var tabOrig = $( '#scb-tab-orig' );
+	var prevScroll = $( '#scb-preview-scroll' );
+	var origUrls = [];
+
+	function showTab( which ) {
+		var orig = which === 'orig';
+		tabOrig.classList.toggle( 'is-active', orig );
+		tabPrev.classList.toggle( 'is-active', ! orig );
+		origBox.hidden = ! orig;
+		prevScroll.hidden = orig;
+		if ( ! orig ) { fit(); }
+	}
+	function showOriginal( files, text ) {
+		origUrls.forEach( function ( u ) { URL.revokeObjectURL( u ); } );
+		origUrls = [];
+		origBox.textContent = '';
+		files.forEach( function ( f ) {
+			var url = URL.createObjectURL( f );
+			origUrls.push( url );
+			if ( /^image\//.test( f.type ) || /\.(jpe?g|png|webp)$/i.test( f.name ) ) {
+				origBox.appendChild( el( 'img', { src: url, alt: 'Original CV' } ) );
+			} else if ( /pdf/i.test( f.type ) || /\.pdf$/i.test( f.name ) ) {
+				origBox.appendChild( el( 'iframe', { src: url, title: 'Original CV' } ) );
+			} else {
+				origBox.appendChild( el( 'pre', { text: text || '(This file type cannot be shown here.)' } ) );
+			}
+		} );
+		tabOrig.hidden = false;
+		showTab( 'orig' );
+	}
+	tabPrev.addEventListener( 'click', function () { showTab( 'preview' ); } );
+	tabOrig.addEventListener( 'click', function () { showTab( 'orig' ); } );
 
 	/* ---------- the whole form ---------- */
 	var formEl = $( '#scb-form' );
@@ -279,7 +404,17 @@
 	function buildForm() {
 		var p = state.personal;
 		formEl.textContent = '';
+		entries = [];
+		flagBar = el( 'div', { class: 'scb-flagbar', hidden: true }, el( 'span' ),
+			el( 'button', { type: 'button', class: 'button', text: 'Show first', onclick: function () {
+				var e = flagBar.firstE;
+				if ( e ) {
+					var d = e.label.closest( 'details' ); if ( d ) { d.open = true; }
+					e.label.scrollIntoView( { block: 'center', behavior: 'smooth' } ); e.control.focus();
+				}
+			} } ) );
 		formEl.appendChild( importBox() );
+		formEl.appendChild( flagBar );
 
 		formEl.appendChild( section( 'Design', designBox(), true ) );
 
@@ -359,6 +494,7 @@
 			),
 			el( 'label', { class: 'scb-field is-wide' }, el( 'span', { text: 'Notes' } ), notes )
 		], true ) );
+		refreshFlags();
 	}
 
 	/* ---------- network ---------- */

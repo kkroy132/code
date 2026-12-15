@@ -6,7 +6,8 @@
   "require": {
     "php": ">=7.4",
     "mpdf/mpdf": "^8.2",
-    "phpoffice/phpword": "^1.2"
+    "phpoffice/phpword": "^1.2",
+    "smalot/pdfparser": "^2.9"
   },
   "config": { "optimize-autoloader": true, "platform": { "php": "7.4.33" } }
 }

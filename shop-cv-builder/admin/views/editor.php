@@ -18,7 +18,14 @@ defined( 'ABSPATH' ) || exit;
 	<div class="scb-editor">
 		<div class="scb-form" id="scb-form"></div>
 		<div class="scb-preview">
-			<div class="scb-preview-bar"><span>Live preview</span><span id="scb-preview-state"></span></div>
+			<div class="scb-preview-bar">
+				<span class="scb-tabs">
+					<button type="button" class="scb-tab is-active" id="scb-tab-preview">Live preview</button>
+					<button type="button" class="scb-tab" id="scb-tab-orig" hidden>Original CV</button>
+				</span>
+				<span id="scb-preview-state"></span>
+			</div>
+			<div class="scb-original" id="scb-original" hidden></div>
 			<div class="scb-preview-scroll" id="scb-preview-scroll">
 				<div id="scb-preview-box"><iframe id="scb-preview-frame" title="CV preview"></iframe></div>
 			</div>
