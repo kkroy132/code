@@ -1,0 +1,12 @@
+{
+  "name": "shop/shop-cv-builder",
+  "description": "CV builder for a print/computer shop: templates, AI import, PDF/DOCX export.",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=7.4",
+    "mpdf/mpdf": "^8.2",
+    "phpoffice/phpword": "^1.2"
+  },
+  "config": { "optimize-autoloader": true, "platform": { "php": "7.4.33" } }
+}
