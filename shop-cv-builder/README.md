@@ -3,7 +3,7 @@
 Make modern CVs for walk-in customers. Admin-only: nothing is visible to site visitors.
 
 - **Import** an old CV from a photo, scan or PDF (AI via OpenRouter), or start from a blank form
-- **Edit** every detail with a live preview; 4 templates, accent colour, font, text size, photo shape
+- **Edit** every detail with a live preview; 9 templates (incl. Glossy 3D), accent colour, font, text size, photo shape
 - **Save** CVs, search, duplicate, delete; see price / paid / unpaid and income (today, this month)
 - **Export** to PDF (identical to the preview) and DOCX (single clean layout that follows the colour and font)
 - **Privacy**: photos live in a closed folder; optional auto-delete after N days; uploaded files for AI import are never stored

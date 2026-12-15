@@ -31,29 +31,29 @@ return array(
 		$out .= '</tr></table>' . $v->blk( '<div class="rule">&nbsp;</div>', 8, 0 );
 
 		if ( $v->has( 'summary' ) ) {
-			$out .= $v->heading( 'Profile' ) . $v->blk( nl2br( call_user_func( $H, $v->d['summary'] ) ), 6, 0 );
+			$out .= $v->keep( $v->heading( 'Profile' ) . $v->blk( nl2br( call_user_func( $H, $v->d['summary'] ) ), 6, 0 ) );
 		}
 		if ( $v->has( 'experience' ) ) {
 			$out .= $v->heading( 'Experience' ) . $v->blk( $v->experience_html(), 6, 0 );
 		}
 		if ( $v->has( 'education' ) ) {
-			$out .= $v->heading( 'Education' ) . $v->blk( $v->education_html(), 6, 0 );
+			$out .= $v->keep( $v->heading( 'Education' ) . $v->blk( $v->education_html(), 6, 0 ) );
 		}
 		if ( $v->has( 'skills' ) ) {
-			$out .= $v->heading( 'Skills' ) . $v->blk( call_user_func( $H, implode( '  •  ', $v->d['skills'] ) ), 6, 0 );
+			$out .= $v->keep( $v->heading( 'Skills' ) . $v->blk( call_user_func( $H, implode( '  •  ', $v->d['skills'] ) ), 6, 0 ) );
 		}
 		if ( $v->has( 'languages' ) ) {
 			$l = array();
 			foreach ( $v->d['languages'] as $x ) {
 				$l[] = call_user_func( $H, $x['name'] ) . ( '' !== $x['level'] ? ' (' . call_user_func( $H, $x['level'] ) . ')' : '' );
 			}
-			$out .= $v->heading( 'Languages' ) . $v->blk( implode( '  •  ', $l ), 6, 0 );
+			$out .= $v->keep( $v->heading( 'Languages' ) . $v->blk( implode( '  •  ', $l ), 6, 0 ) );
 		}
 		if ( $v->has( 'certifications' ) ) {
-			$out .= $v->heading( 'Certifications' ) . $v->blk( $v->certifications_html(), 6, 0 );
+			$out .= $v->keep( $v->heading( 'Certifications' ) . $v->blk( $v->certifications_html(), 6, 0 ) );
 		}
 		if ( $v->has( 'references' ) ) {
-			$out .= $v->heading( 'References' ) . $v->blk( nl2br( call_user_func( $H, $v->d['references'] ) ), 6, 0 );
+			$out .= $v->keep( $v->heading( 'References' ) . $v->blk( nl2br( call_user_func( $H, $v->d['references'] ) ), 6, 0 ) );
 		}
 		return $out;
 	},

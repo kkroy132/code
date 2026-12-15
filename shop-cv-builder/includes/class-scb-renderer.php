@@ -24,6 +24,7 @@ class SCB_Renderer {
 	public $on_accent;
 	public $font;
 	public $base_pt;
+	public $preview = false;
 
 	private static $templates = null;
 
@@ -74,7 +75,16 @@ class SCB_Renderer {
 	 */
 	public static function render( array $data, array $opts = array() ) {
 		list( , $def ) = self::template_for( $data );
-		$v             = new self( $data, isset( $opts['photo_uri'] ) ? $opts['photo_uri'] : '' );
+		$v             = new self( $data, '' );
+		$v->preview    = ! empty( $opts['preview'] );
+		if ( $data['design']['show_photo'] ) {
+			if ( isset( $opts['photo_uri'] ) ) {
+				$v->photo_uri = $opts['photo_uri'];
+			} elseif ( '' !== $data['personal']['photo'] ) {
+				$ring         = isset( $def['photo_ring'] ) ? call_user_func( $def['photo_ring'], $v ) : null;
+				$v->photo_uri = SCB_Photo::data_uri( $data['personal']['photo'], $data['design']['shape'], 420, $ring );
+			}
+		}
 		$css           = self::base_css( $v ) . call_user_func( $def['css'], $v );
 		$body          = call_user_func( $def['body'], $v );
 		$m             = isset( $def['margin'] ) ? $def['margin'] : array( 12, 12, 12, 12 );
@@ -185,6 +195,11 @@ class SCB_Renderer {
 		return '<table width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:' . $top . 'pt 0 ' . $bottom . 'pt 0;' . $style . '">' . $html . '</td></tr></table>';
 	}
 
+	/** Keep a heading with its content on one page (top-level use only; mPDF ignores it inside table cells). */
+	public function keep( $html ) {
+		return '<div style="page-break-inside:avoid">' . $html . '</div>';
+	}
+
 	/** Section heading; the look comes from the template's CSS class on the <td>. */
 	public function heading( $text, $class = 'hd' ) {
 		return '<table width="100%" cellpadding="0" cellspacing="0"><tr><td class="' . $class . '">' . self::h( $text ) . '</td></tr></table>';
@@ -281,6 +296,30 @@ class SCB_Renderer {
 			return '';
 		}
 		return '<img src="' . $this->photo_uri . '" width="' . (int) round( $mm * 3.78 ) . '" style="width:' . $mm . 'mm;height:' . $mm . 'mm;' . $extra_style . '">';
+	}
+
+	/**
+	 * Vertical gradient. Browsers and mPDF disagree on the direction keyword
+	 * (mPDF's "to bottom" runs upwards), so each gets its own syntax.
+	 *
+	 * @param string $stops e.g. "#fff 0%, #ccc 50%, #888 100%" (first = top).
+	 */
+	public function vgrad( $stops ) {
+		return 'linear-gradient(' . ( $this->preview ? 'to bottom' : '270deg' ) . ',' . $stops . ')';
+	}
+
+	/** Skills as a grid of button-like cells (class on each <td>). */
+	public function skill_grid( $class, $cols = 3 ) {
+		$cells = array();
+		foreach ( $this->d['skills'] as $s ) {
+			$cells[] = '<td class="' . $class . '">' . self::h( $s ) . '</td>';
+		}
+		$h = '<table width="100%" cellpadding="0" cellspacing="3">';
+		foreach ( array_chunk( $cells, $cols ) as $row ) {
+			$row = array_pad( $row, $cols, '<td></td>' );
+			$h  .= '<tr>' . implode( '', $row ) . '</tr>';
+		}
+		return $h . '</table>';
 	}
 
 	/* ---------- colour maths ---------- */

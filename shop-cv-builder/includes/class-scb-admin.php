@@ -178,15 +178,13 @@ class SCB_Admin {
 	public static function ajax_preview() {
 		self::guard();
 		$data  = self::posted_data();
-		$photo = '' !== $data['personal']['photo'] ? SCB_Photo::data_uri( $data['personal']['photo'], $data['design']['shape'] ) : '';
 		wp_send_json_success(
 			array(
 				'html' => SCB_Renderer::render(
 					$data,
 					array(
-						'photo_uri' => $photo,
-						'preview'   => true,
-						'font_url'  => SCB_URL . 'fonts/',
+						'preview'  => true,
+						'font_url' => SCB_URL . 'fonts/',
 					)
 				),
 			)

@@ -85,8 +85,13 @@ class SCB_Photo {
 	/**
 	 * A data: URI of the photo, shaped for the template. Works for both
 	 * the browser preview and mPDF.
+	 *
+	 * @param string      $name  Stored file name.
+	 * @param string      $shape circle | rounded | square.
+	 * @param int         $px    Output size in pixels.
+	 * @param string|null $ring  Optional ring colour (#rrggbb) drawn around the edge.
 	 */
-	public static function data_uri( $name, $shape = 'circle', $px = 420 ) {
+	public static function data_uri( $name, $shape = 'circle', $px = 420, $ring = null ) {
 		$path = self::path( $name );
 		if ( '' === $path || ! file_exists( $path ) ) {
 			return '';
@@ -99,7 +104,16 @@ class SCB_Photo {
 		$sq = self::square( $src, $px );
 		imagedestroy( $src );
 
+		$ring_px  = $ring ? max( 3, (int) round( $px * 0.035 ) ) : 0;
+		$ring_rgb = $ring ? self::hex_rgb( $ring ) : array( 255, 255, 255 );
+
 		if ( 'square' === $shape ) {
+			if ( $ring_px ) {
+				$col = imagecolorallocate( $sq, $ring_rgb[0], $ring_rgb[1], $ring_rgb[2] );
+				for ( $i = 0; $i < $ring_px; $i++ ) {
+					imagerectangle( $sq, $i, $i, $px - 1 - $i, $px - 1 - $i, $col );
+				}
+			}
 			ob_start();
 			imagejpeg( $sq, null, 88 );
 			$bin = ob_get_clean();
@@ -107,7 +121,7 @@ class SCB_Photo {
 			return 'data:image/jpeg;base64,' . base64_encode( $bin );
 		}
 
-		// Shaped: PNG with an anti-aliased alpha mask.
+		// Shaped: PNG with an anti-aliased alpha mask (and optional ring).
 		$out = imagecreatetruecolor( $px, $px );
 		imagealphablending( $out, false );
 		imagesavealpha( $out, true );
@@ -116,14 +130,24 @@ class SCB_Photo {
 		$c      = $px / 2;
 		for ( $y = 0; $y < $px; $y++ ) {
 			for ( $x = 0; $x < $px; $x++ ) {
-				$cov = self::coverage( $x + 0.5, $y + 0.5, $c, $radius, $shape );
+				$e   = self::inside( $x + 0.5, $y + 0.5, $c, $radius, $shape );
+				$cov = $e + 0.5;
 				if ( $cov <= 0 ) {
 					imagesetpixel( $out, $x, $y, $clear );
 					continue;
 				}
-				$rgb   = imagecolorat( $sq, $x, $y );
+				$rgb = imagecolorat( $sq, $x, $y );
+				$r   = ( $rgb >> 16 ) & 255;
+				$g   = ( $rgb >> 8 ) & 255;
+				$b   = $rgb & 255;
+				if ( $ring_px ) {
+					$w = max( 0, min( 1, $ring_px - $e + 0.5 ) ); // 1 on the ring, 0 inside it.
+					$r = (int) round( $r * ( 1 - $w ) + $ring_rgb[0] * $w );
+					$g = (int) round( $g * ( 1 - $w ) + $ring_rgb[1] * $w );
+					$b = (int) round( $b * ( 1 - $w ) + $ring_rgb[2] * $w );
+				}
 				$alpha = (int) round( 127 * ( 1 - min( 1, $cov ) ) );
-				imagesetpixel( $out, $x, $y, imagecolorallocatealpha( $out, ( $rgb >> 16 ) & 255, ( $rgb >> 8 ) & 255, $rgb & 255, $alpha ) );
+				imagesetpixel( $out, $x, $y, imagecolorallocatealpha( $out, $r, $g, $b, $alpha ) );
 			}
 		}
 		imagedestroy( $sq );
@@ -134,17 +158,20 @@ class SCB_Photo {
 		return 'data:image/png;base64,' . base64_encode( $bin );
 	}
 
-	/** 0..1 coverage of a pixel centre by the circle / rounded square (1px soft edge). */
-	private static function coverage( $x, $y, $c, $r, $shape ) {
+	private static function hex_rgb( $hex ) {
+		$hex = ltrim( $hex, '#' );
+		return array( hexdec( substr( $hex, 0, 2 ) ), hexdec( substr( $hex, 2, 2 ) ), hexdec( substr( $hex, 4, 2 ) ) );
+	}
+
+	/** Signed distance (px) of a point from the shape's edge: positive inside, negative outside. */
+	private static function inside( $x, $y, $c, $r, $shape ) {
 		if ( 'circle' === $shape ) {
-			$dist = sqrt( ( $x - $c ) * ( $x - $c ) + ( $y - $c ) * ( $y - $c ) );
-			return $r - $dist + 0.5;
+			return $r - sqrt( ( $x - $c ) * ( $x - $c ) + ( $y - $c ) * ( $y - $c ) );
 		}
-		// Rounded square: signed distance to a rounded box.
 		$q1 = abs( $x - $c ) - ( $c - $r );
 		$q2 = abs( $y - $c ) - ( $c - $r );
 		$d  = sqrt( max( $q1, 0 ) ** 2 + max( $q2, 0 ) ** 2 ) + min( max( $q1, $q2 ), 0 ) - $r;
-		return 0.5 - $d;
+		return -$d;
 	}
 
 	public static function copy( $name ) {

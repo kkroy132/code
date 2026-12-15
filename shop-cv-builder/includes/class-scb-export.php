@@ -35,8 +35,7 @@ class SCB_Export {
 		}
 		list( , $def ) = SCB_Renderer::template_for( $data );
 		$m             = isset( $def['margin'] ) ? $def['margin'] : array( 12, 12, 12, 12 );
-		$photo         = '' !== $data['personal']['photo'] ? SCB_Photo::data_uri( $data['personal']['photo'], $data['design']['shape'] ) : '';
-		$html          = SCB_Renderer::render( $data, array( 'photo_uri' => $photo ) );
+		$html          = SCB_Renderer::render( $data );
 
 		try {
 			$defaults  = ( new \Mpdf\Config\ConfigVariables() )->getDefaults();
